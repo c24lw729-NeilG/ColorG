@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>色感記憶｜色彩還原挑戰</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-light">
+  <!-- 頂部導覽列（遊戲進行中於雙人對戰會自動收合以最大化面對面空間） -->
+  <header class="topbar" id="topbar">
+    <button class="brand" id="btn-home-logo" type="button" aria-label="返回首頁">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-name">色感記憶</span>
+      <span class="brand-tag">單機版</span>
+    </button>
+
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btn-exit-game" type="button" title="返回首頁" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M9 21V9h6v12"/></svg>
+        <span class="icon-btn-label">首頁</span>
+      </button>
+      <button class="icon-btn" id="btn-sound" type="button" title="切換音效" aria-pressed="true">
+        <svg class="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg class="icon-sound-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-theme" type="button" title="切換深色／淺色模式">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-main" id="app-main">
+    <!-- ==================== 首頁畫面 ==================== -->
+    <section class="screen screen-home active" id="screen-home">
+      <div class="game-card home-card">
+        <div class="home-header">
+          <div>
+            <p class="eyebrow">COLOR RECALL · 繁體中文單機版</p>
+            <h1 class="home-title">色感記憶</h1>
+          </div>
+          <div class="best-badge" id="home-best-badge" title="單人模式最高紀錄">
+            <span class="best-badge-label">單人最高</span>
+            <span class="best-badge-val" id="home-best-score">--</span>
+          </div>
+        </div>
+
+        <p class="home-desc">
+          人類很難準確記住剛剛看過的顏色。<br />
+          系統會依序顯示 <strong>5 個顏色</strong>，請在時間內憑記憶調整 <strong>色相、飽和度、明度</strong>，看看你對顏色的記憶力有多準！
+        </p>
+
+        <div class="mode-section">
+          <div class="mode-section-label">選擇遊玩模式</div>
+          <div class="mode-grid">
+            <button class="mode-card" id="btn-start-solo" type="button">
+              <div class="mode-icon">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+              </div>
+              <div class="mode-info">
+                <div class="mode-name">單人遊戲</div>
+                <div class="mode-meta">5 關卡 · 記憶 5 秒</div>
+                <div class="mode-sub">挑戰時間：10 / 15 / 20 / 20 / 20 秒</div>
+              </div>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+
+            <button class="mode-card mode-card-versus" id="btn-start-versus" type="button">
+              <div class="mode-icon">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5"/><circle cx="17" cy="8" r="2.5"/><path d="M16 14c2.8.3 5 2 5 5"/></svg>
+              </div>
+              <div class="mode-info">
+                <div class="mode-name">雙人面對面對戰</div>
+                <div class="mode-meta">5 關卡 · 同色較勁 · 上下反轉分割</div>
+                <div class="mode-sub">記憶 5 秒 · 雙方同步挑戰 15 秒</div>
+              </div>
+              <span class="mode-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="home-tip">
+          提示：雙人模式會將畫面上下對切並反轉上方介面，支援雙人同時觸控拉動，適合把平板、手機或觸控筆電平放桌面面對面對戰！
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 單人模式畫面 ==================== -->
+    <section class="screen screen-solo" id="screen-solo" hidden>
+      <!-- 單人：關卡進行（記憶 & 調色） -->
+      <div class="game-card solo-stage" id="solo-play-card">
+        <div class="stage-top">
+          <div class="round-pill" id="solo-round-pill">關卡 1 / 5</div>
+          <div class="phase-pill" id="solo-phase-pill">記憶顏色</div>
+          <div class="timer-display" id="solo-timer-display">5.00 秒</div>
+        </div>
+        <div class="timer-bar-track">
+          <div class="timer-bar-fill" id="solo-timer-bar"></div>
+        </div>
+
+        <!-- 記憶階段中央提示 -->
+        <div class="memorize-overlay" id="solo-memorize-view">
+          <div class="memorize-big-time" id="solo-memorize-big">5.0</div>
+          <div class="memorize-hint">專心記住這個顏色</div>
+          <div class="memorize-sub" id="solo-next-challenge-hint">接下來挑戰時間：10 秒</div>
+        </div>
+
+        <!-- 調色作答階段 -->
+        <div class="challenge-body" id="solo-challenge-view" hidden>
+          <div class="sliders-wrap" id="solo-sliders">
+            <div class="slider-col" data-channel="h">
+              <div class="slider-value" data-value="h">0°</div>
+              <div class="slider-track-shell" data-track="h" role="slider" aria-label="色相" tabindex="0">
+                <div class="slider-track-bg track-hue"></div>
+                <div class="slider-thumb" data-thumb="h"></div>
+              </div>
+              <div class="slider-label">色相 H</div>
+            </div>
+
+            <div class="slider-col" data-channel="s">
+              <div class="slider-value" data-value="s">50%</div>
+              <div class="slider-track-shell" data-track="s" role="slider" aria-label="飽和度" tabindex="0">
+                <div class="slider-track-bg track-sat"></div>
+                <div class="slider-thumb" data-thumb="s"></div>
+              </div>
+              <div class="slider-label">飽和度 S</div>
+            </div>
+
+            <div class="slider-col" data-channel="b">
+              <div class="slider-value" data-value="b">50%</div>
+              <div class="slider-track-shell" data-track="b" role="slider" aria-label="明度" tabindex="0">
+                <div class="slider-track-bg track-bri"></div>
+                <div class="slider-thumb" data-thumb="b"></div>
+              </div>
+              <div class="slider-label">明度 B</div>
+            </div>
+          </div>
+
+          <div class="challenge-footer">
+            <button class="primary-btn" id="btn-solo-submit" type="button">確認送出</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 單人：單關比對結算 -->
+      <div class="game-card solo-round-result" id="solo-round-result" hidden>
+        <div class="stage-top dark-on-card">
+          <div class="round-pill" id="solo-rr-pill">關卡 1 / 5 結果</div>
+          <div class="phase-pill" id="solo-rr-limit">限時 10 秒</div>
+        </div>
+
+        <div class="compare-split">
+          <div class="compare-half" id="solo-rr-target-swatch">
+            <span class="compare-tag">目標顏色</span>
+            <span class="compare-hsb" id="solo-rr-target-hsb">H0 S0 B0</span>
+          </div>
+          <div class="compare-half" id="solo-rr-guess-swatch">
+            <span class="compare-tag">你的選擇</span>
+            <span class="compare-hsb" id="solo-rr-guess-hsb">H0 S0 B0</span>
+          </div>
+        </div>
+
+        <div class="rr-score-block">
+          <div class="rr-score-num"><span id="solo-rr-score">0.00</span><small> / 10</small></div>
+          <div class="rr-caption" id="solo-rr-caption">評語</div>
+          <div class="rr-meta" id="solo-rr-meta">累計總分：0.00</div>
+        </div>
+
+        <button class="primary-btn wide-btn" id="btn-solo-next" type="button">下一關</button>
+      </div>
+
+      <!-- 單人：五關最終總結 -->
+      <div class="game-card solo-final" id="solo-final" hidden>
+        <div class="final-header">
+          <p class="eyebrow">單人遊戲結算</p>
+          <h2 class="final-grade" id="solo-final-grade">色感大師</h2>
+        </div>
+
+        <div class="final-stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">總和分數</div>
+            <div class="stat-val" id="solo-final-total">0.00</div>
+            <div class="stat-sub">滿分 50.00</div>
+          </div>
+          <div class="stat-box stat-box-accent">
+            <div class="stat-label">平均分數</div>
+            <div class="stat-val" id="solo-final-avg">0.00</div>
+            <div class="stat-sub">滿分 10.00</div>
+          </div>
+        </div>
+
+        <div class="final-record-banner" id="solo-final-record" hidden>🎉 刷新個人最高紀錄！</div>
+
+        <div class="final-rounds-list" id="solo-final-list"></div>
+
+        <div class="final-actions">
+          <button class="primary-btn" id="btn-solo-replay" type="button">再玩一次</button>
+          <button class="secondary-btn" id="btn-solo-home" type="button">返回首頁</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 雙人面對面對戰畫面 ==================== -->
+    <section class="screen screen-versus" id="screen-versus" hidden>
+      <!-- 雙人：玩家二（上方，旋轉 180 度） -->
+      <div class="versus-half versus-p2" id="versus-p2">
+        <div class="versus-inner" id="v-p2-stage">
+          <div class="v-header">
+            <span class="v-player-badge">玩家二</span>
+            <span class="v-round-label" data-v-round="p2">關卡 1 / 5</span>
+            <span class="v-timer" data-v-timer="p2">5.00 秒</span>
+          </div>
+          <div class="timer-bar-track compact-bar">
+            <div class="timer-bar-fill" data-v-bar="p2"></div>
+          </div>
+
+          <!-- 記憶階段 -->
+          <div class="v-memorize" data-v-memorize="p2">
+            <div class="v-memorize-big" data-v-mem-big="p2">5.0</div>
+            <div class="v-memorize-hint">記住這個顏色（挑戰 15 秒）</div>
+          </div>
+
+          <!-- 調色階段 -->
+          <div class="v-challenge" data-v-challenge="p2" hidden>
+            <div class="sliders-wrap compact-sliders" data-v-sliders="p2">
+              <div class="slider-col" data-channel="h">
+                <div class="slider-value" data-value="h">0°</div>
+                <div class="slider-track-shell" data-track="h" role="slider" aria-label="玩家二色相" tabindex="0">
+                  <div class="slider-track-bg track-hue"></div>
+                  <div class="slider-thumb" data-thumb="h"></div>
+                </div>
+                <div class="slider-label">色相</div>
+              </div>
+              <div class="slider-col" data-channel="s">
+                <div class="slider-value" data-value="s">50%</div>
+                <div class="slider-track-shell" data-track="s" role="slider" aria-label="玩家二飽和度" tabindex="0">
+                  <div class="slider-track-bg track-sat"></div>
+                  <div class="slider-thumb" data-thumb="s"></div>
+                </div>
+                <div class="slider-label">飽和度</div>
+              </div>
+              <div class="slider-col" data-channel="b">
+                <div class="slider-value" data-value="b">50%</div>
+                <div class="slider-track-shell" data-track="b" role="slider" aria-label="玩家二明度" tabindex="0">
+                  <div class="slider-track-bg track-bri"></div>
+                  <div class="slider-thumb" data-thumb="b"></div>
+                </div>
+                <div class="slider-label">明度</div>
+              </div>
+            </div>
+            <div class="v-submit-col">
+              <button class="v-submit-btn" data-v-submit="p2" type="button">確認<br />送出</button>
+            </div>
+          </div>
+
+          <!-- 提早鎖定遮罩 -->
+          <div class="v-locked-shield" data-v-locked="p2" hidden>
+            <div class="v-locked-check">✓</div>
+            <div class="v-locked-title">已鎖定顏色</div>
+            <div class="v-locked-sub">等待玩家一完成或倒數結束…</div>
+          </div>
+
+          <!-- 單關結果 -->
+          <div class="v-round-result" data-v-rr="p2" hidden>
+            <div class="v-rr-swatches">
+              <div class="v-rr-swatch" data-v-rr-target="p2">
+                <span>目標色</span>
+                <small data-v-rr-target-hsb="p2"></small>
+              </div>
+              <div class="v-rr-swatch" data-v-rr-own="p2">
+                <span>你的選擇</span>
+                <small data-v-rr-own-hsb="p2"></small>
+              </div>
+            </div>
+            <div class="v-rr-summary">
+              <div class="v-rr-outcome" data-v-rr-outcome="p2">本關獲勝！</div>
+              <div class="v-rr-scores">
+                你 <strong data-v-rr-my-score="p2">0.00</strong> vs 對手 <strong data-v-rr-opp-score="p2">0.00</strong>
+              </div>
+              <div class="v-rr-cum" data-v-rr-cum="p2">累計：0.00 vs 0.00</div>
+              <button class="v-next-btn" data-v-next="p2" type="button">下一關</button>
+            </div>
+          </div>
+
+          <!-- 最終結果 -->
+          <div class="v-final" data-v-final="p2" hidden>
+            <div class="v-final-top">
+              <div class="v-final-banner" data-v-final-banner="p2">🏆 玩家二獲勝！</div>
+              <div class="v-final-nums" data-v-final-nums="p2"></div>
+            </div>
+            <div class="v-final-strip" data-v-final-strip="p2"></div>
+            <div class="v-final-actions">
+              <button class="v-next-btn" data-v-replay="p2" type="button">再戰一場</button>
+              <button class="v-ghost-btn" data-v-home="p2" type="button">返回首頁</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中央分隔線與快捷控制 -->
+      <div class="versus-divider" id="versus-divider">
+        <span class="divider-pill" id="versus-divider-status">面對面對戰 · 關卡 1 / 5</span>
+        <button class="divider-exit-btn" id="btn-versus-exit" type="button" title="結束並返回首頁">結束</button>
+      </div>
+
+      <!-- 雙人：玩家一（下方，正向 0 度） -->
+      <div class="versus-half versus-p1" id="versus-p1">
+        <div class="versus-inner" id="v-p1-stage">
+          <div class="v-header">
+            <span class="v-player-badge">玩家一</span>
+            <span class="v-round-label" data-v-round="p1">關卡 1 / 5</span>
+            <span class="v-timer" data-v-timer="p1">5.00 秒</span>
+          </div>
+          <div class="timer-bar-track compact-bar">
+            <div class="timer-bar-fill" data-v-bar="p1"></div>
+          </div>
+
+          <!-- 記憶階段 -->
+          <div class="v-memorize" data-v-memorize="p1">
+            <div class="v-memorize-big" data-v-mem-big="p1">5.0</div>
+            <div class="v-memorize-hint">記住這個顏色（挑戰 15 秒）</div>
+          </div>
+
+          <!-- 調色階段 -->
+          <div class="v-challenge" data-v-challenge="p1" hidden>
+            <div class="sliders-wrap compact-sliders" data-v-sliders="p1">
+              <div class="slider-col" data-channel="h">
+                <div class="slider-value" data-value="h">0°</div>
+                <div class="slider-track-shell" data-track="h" role="slider" aria-label="玩家一色相" tabindex="0">
+                  <div class="slider-track-bg track-hue"></div>
+                  <div class="slider-thumb" data-thumb="h"></div>
+                </div>
+                <div class="slider-label">色相</div>
+              </div>
+              <div class="slider-col" data-channel="s">
+                <div class="slider-value" data-value="s">50%</div>
+                <div class="slider-track-shell" data-track="s" role="slider" aria-label="玩家一飽和度" tabindex="0">
+                  <div class="slider-track-bg track-sat"></div>
+                  <div class="slider-thumb" data-thumb="s"></div>
+                </div>
+                <div class="slider-label">飽和度</div>
+              </div>
+              <div class="slider-col" data-channel="b">
+                <div class="slider-value" data-value="b">50%</div>
+                <div class="slider-track-shell" data-track="b" role="slider" aria-label="玩家一明度" tabindex="0">
+                  <div class="slider-track-bg track-bri"></div>
+                  <div class="slider-thumb" data-thumb="b"></div>
+                </div>
+                <div class="slider-label">明度</div>
+              </div>
+            </div>
+            <div class="v-submit-col">
+              <button class="v-submit-btn" data-v-submit="p1" type="button">確認<br />送出</button>
+            </div>
+          </div>
+
+          <!-- 提早鎖定遮罩 -->
+          <div class="v-locked-shield" data-v-locked="p1" hidden>
+            <div class="v-locked-check">✓</div>
+            <div class="v-locked-title">已鎖定顏色</div>
+            <div class="v-locked-sub">等待玩家二完成或倒數結束…</div>
+          </div>
+
+          <!-- 單關結果 -->
+          <div class="v-round-result" data-v-rr="p1" hidden>
+            <div class="v-rr-swatches">
+              <div class="v-rr-swatch" data-v-rr-target="p1">
+                <span>目標色</span>
+                <small data-v-rr-target-hsb="p1"></small>
+              </div>
+              <div class="v-rr-swatch" data-v-rr-own="p1">
+                <span>你的選擇</span>
+                <small data-v-rr-own-hsb="p1"></small>
+              </div>
+            </div>
+            <div class="v-rr-summary">
+              <div class="v-rr-outcome" data-v-rr-outcome="p1">本關獲勝！</div>
+              <div class="v-rr-scores">
+                你 <strong data-v-rr-my-score="p1">0.00</strong> vs 對手 <strong data-v-rr-opp-score="p1">0.00</strong>
+              </div>
+              <div class="v-rr-cum" data-v-rr-cum="p1">累計：0.00 vs 0.00</div>
+              <button class="v-next-btn" data-v-next="p1" type="button">下一關</button>
+            </div>
+          </div>
+
+          <!-- 最終結果 -->
+          <div class="v-final" data-v-final="p1" hidden>
+            <div class="v-final-top">
+              <div class="v-final-banner" data-v-final-banner="p1">🏆 玩家一獲勝！</div>
+              <div class="v-final-nums" data-v-final-nums="p1"></div>
+            </div>
+            <div class="v-final-strip" data-v-final-strip="p1"></div>
+            <div class="v-final-actions">
+              <button class="v-next-btn" data-v-replay="p1" type="button">再戰一場</button>
+              <button class="v-ghost-btn" data-v-home="p1" type="button">返回首頁</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="color-math.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
