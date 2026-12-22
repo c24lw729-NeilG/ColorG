@@ -16,6 +16,10 @@
     </button>
 
     <div class="topbar-actions">
+      <button class="icon-btn" id="btn-open-settings-top" type="button" title="遊戲設定">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="icon-btn-label">設定</span>
+      </button>
       <button class="icon-btn" id="btn-exit-game" type="button" title="返回首頁" hidden>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l9-9 9 9"/><path d="M9 21V9h6v12"/></svg>
         <span class="icon-btn-label">首頁</span>
@@ -40,16 +44,24 @@
             <p class="eyebrow">COLOR RECALL · 繁體中文單機版</p>
             <h1 class="home-title">色感記憶</h1>
           </div>
-          <div class="best-badge" id="home-best-badge" title="單人模式最高紀錄">
-            <span class="best-badge-label">單人最高</span>
+          <div class="best-badge" id="home-best-badge" title="單人模式最高平均紀錄">
+            <span class="best-badge-label">單人最高平均</span>
             <span class="best-badge-val" id="home-best-score">--</span>
           </div>
         </div>
 
         <p class="home-desc">
           人類很難準確記住剛剛看過的顏色。<br />
-          系統會依序顯示 <strong>5 個顏色</strong>，請在時間內憑記憶調整 <strong>色相、飽和度、明度</strong>，看看你對顏色的記憶力有多準！
+          系統會依序顯示多個顏色，請在時間內憑記憶調整 <strong>色相、飽和度、明度</strong>，看看你對顏色的記憶力有多準！
         </p>
+
+        <div class="settings-summary-bar">
+          <div class="settings-summary-text">
+            <div class="settings-summary-title">目前遊戲規則（套用單人／雙人）</div>
+            <div class="settings-summary-detail" id="home-settings-summary">5 關 · 讀取 5 秒 · 挑戰 10/15/20/20/20 秒</div>
+          </div>
+          <button class="settings-open-btn" id="btn-open-settings" type="button">⚙ 遊戲設定</button>
+        </div>
 
         <div class="mode-section">
           <div class="mode-section-label">選擇遊玩模式</div>
@@ -60,8 +72,8 @@
               </div>
               <div class="mode-info">
                 <div class="mode-name">單人遊戲</div>
-                <div class="mode-meta">5 關卡 · 記憶 5 秒</div>
-                <div class="mode-sub">挑戰時間：10 / 15 / 20 / 20 / 20 秒</div>
+                <div class="mode-meta" id="home-solo-meta">5 關卡 · 結算總分與平均</div>
+                <div class="mode-sub" id="home-solo-sub">讀取：5/5/5/5/5 秒 · 挑戰：10/15/20/20/20 秒</div>
               </div>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
@@ -72,8 +84,8 @@
               </div>
               <div class="mode-info">
                 <div class="mode-name">雙人面對面對戰</div>
-                <div class="mode-meta">5 關卡 · 同色較勁 · 上下反轉分割</div>
-                <div class="mode-sub">記憶 5 秒 · 雙方同步挑戰 15 秒</div>
+                <div class="mode-meta" id="home-versus-meta">5 關卡 · 同色較勁 · 上下反轉分割</div>
+                <div class="mode-sub" id="home-versus-sub">套用目前設定 · 雙方同步調色比準度</div>
               </div>
               <span class="mode-arrow" aria-hidden="true">→</span>
             </button>
@@ -181,7 +193,7 @@
           <div class="stat-box">
             <div class="stat-label">總和分數</div>
             <div class="stat-val" id="solo-final-total">0.00</div>
-            <div class="stat-sub">滿分 50.00</div>
+            <div class="stat-sub" id="solo-final-max">滿分 50.00</div>
           </div>
           <div class="stat-box stat-box-accent">
             <div class="stat-label">平均分數</div>
@@ -218,7 +230,7 @@
           <!-- 記憶階段 -->
           <div class="v-memorize" data-v-memorize="p2">
             <div class="v-memorize-big" data-v-mem-big="p2">5.0</div>
-            <div class="v-memorize-hint">記住這個顏色（挑戰 15 秒）</div>
+            <div class="v-memorize-hint" data-v-mem-hint="p2">記住這個顏色（挑戰 15 秒）</div>
           </div>
 
           <!-- 調色階段 -->
@@ -319,7 +331,7 @@
           <!-- 記憶階段 -->
           <div class="v-memorize" data-v-memorize="p1">
             <div class="v-memorize-big" data-v-mem-big="p1">5.0</div>
-            <div class="v-memorize-hint">記住這個顏色（挑戰 15 秒）</div>
+            <div class="v-memorize-hint" data-v-mem-hint="p1">記住這個顏色（挑戰 15 秒）</div>
           </div>
 
           <!-- 調色階段 -->
@@ -400,6 +412,75 @@
       </div>
     </section>
   </main>
+
+  <!-- ==================== 遊戲設定彈窗（單人／雙人共用） ==================== -->
+  <div class="modal-backdrop" id="settings-modal" hidden role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">GAME SETTINGS</p>
+          <h2 class="modal-title" id="settings-modal-title">遊戲設定</h2>
+        </div>
+        <button class="modal-close-btn" id="btn-close-settings" type="button" aria-label="關閉設定">✕</button>
+      </div>
+
+      <p class="modal-subtitle">以下設定會同時套用於 <strong>單人遊戲</strong> 與 <strong>雙人面對面對戰</strong>。</p>
+
+      <!-- 關卡數量 -->
+      <div class="setting-block">
+        <div class="setting-block-head">
+          <span class="setting-label">關卡數量</span>
+          <span class="setting-hint">2 ～ 5 關</span>
+        </div>
+        <div class="pill-group" id="setting-round-count">
+          <button class="pill-opt" data-rounds="2" type="button">2 關</button>
+          <button class="pill-opt" data-rounds="3" type="button">3 關</button>
+          <button class="pill-opt" data-rounds="4" type="button">4 關</button>
+          <button class="pill-opt" data-rounds="5" type="button">5 關</button>
+        </div>
+      </div>
+
+      <!-- 一鍵批次套用 -->
+      <div class="setting-block">
+        <div class="setting-block-head">
+          <span class="setting-label">快速批次套用</span>
+          <span class="setting-hint">一鍵套用至全部關卡</span>
+        </div>
+        <div class="batch-row">
+          <span class="batch-tag">全部讀取</span>
+          <div class="batch-btns">
+            <button class="mini-pill" data-batch-mem="3" type="button">3 秒</button>
+            <button class="mini-pill" data-batch-mem="5" type="button">5 秒</button>
+            <button class="mini-pill" data-batch-mem="7" type="button">7 秒</button>
+          </div>
+        </div>
+        <div class="batch-row">
+          <span class="batch-tag">全部挑戰</span>
+          <div class="batch-btns">
+            <button class="mini-pill" data-batch-chal="0" type="button">無限制</button>
+            <button class="mini-pill" data-batch-chal="5" type="button">5 秒</button>
+            <button class="mini-pill" data-batch-chal="10" type="button">10 秒</button>
+            <button class="mini-pill" data-batch-chal="15" type="button">15 秒</button>
+            <button class="mini-pill" data-batch-chal="20" type="button">20 秒</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 各關卡個別時間設定 -->
+      <div class="setting-block">
+        <div class="setting-block-head">
+          <span class="setting-label">各關卡獨立設定</span>
+          <span class="setting-hint">讀取 3/5/7 秒 · 挑戰無限制或 5～20 秒</span>
+        </div>
+        <div class="per-round-list" id="setting-per-round-list"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="secondary-btn" id="btn-reset-settings" type="button">恢復預設</button>
+        <button class="primary-btn" id="btn-save-settings" type="button">套用並關閉</button>
+      </div>
+    </div>
+  </div>
 
   <script src="color-math.js"></script>
   <script src="app.js"></script>

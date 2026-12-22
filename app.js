@@ -1,14 +1,74 @@
 /**
  * 色感記憶（單機繁體中文版）
- * - 單人遊戲：5 關，記憶 5 秒，挑戰依序 10 / 15 / 20 / 20 / 20 秒，結算總和 + 平均
- * - 雙人遊戲：5 關，上下對切面對面（上方 180° 反轉），同色挑戰，記憶 5 秒，挑戰 15 秒
+ * 統一遊戲設定（同時套用於單人遊戲與雙人面對面對戰）：
+ * - 關卡數：2 ～ 5 關
+ * - 各關讀取顏色時間：3 秒、5 秒、7 秒（可逐關獨立設定）
+ * - 各關挑戰時間限制：無時間限制 或 5 ～ 20 秒（可逐關獨立設定）
  */
 (() => {
-  const TOTAL_ROUNDS = 5;
-  const MEMORIZE_SECONDS = 5;
-  const SOLO_CHALLENGE_SECONDS = [10, 15, 20, 20, 20];
-  const VERSUS_CHALLENGE_SECONDS = 15;
-  const STORAGE_BEST_KEY = 'color_recall_solo_best_v1';
+  const MAX_ROUNDS = 5;
+  const MEMORIZE_OPTIONS = [3, 5, 7];
+  const CHALLENGE_MIN = 5;
+  const CHALLENGE_MAX = 20;
+  const STORAGE_SETTINGS_KEY = 'color_recall_settings_v1';
+  const STORAGE_BEST_AVG_KEY = 'color_recall_solo_best_avg_v2';
+
+  function createDefaultSettings() {
+    return {
+      roundCount: 5,
+      memorizeSeconds: [5, 5, 5, 5, 5],
+      challengeSeconds: [10, 15, 20, 20, 20], // 0 表示無時間限制
+    };
+  }
+
+  function sanitizeSettings(raw) {
+    const def = createDefaultSettings();
+    if (!raw || typeof raw !== 'object') return def;
+
+    const roundCount = Number.isInteger(raw.roundCount)
+      ? Math.max(2, Math.min(MAX_ROUNDS, raw.roundCount))
+      : def.roundCount;
+
+    const memorizeSeconds = Array.from({ length: MAX_ROUNDS }, (_, i) => {
+      const v = Array.isArray(raw.memorizeSeconds) ? Number(raw.memorizeSeconds[i]) : def.memorizeSeconds[i];
+      return MEMORIZE_OPTIONS.includes(v) ? v : def.memorizeSeconds[i];
+    });
+
+    const challengeSeconds = Array.from({ length: MAX_ROUNDS }, (_, i) => {
+      const v = Array.isArray(raw.challengeSeconds) ? Number(raw.challengeSeconds[i]) : def.challengeSeconds[i];
+      if (v === 0) return 0;
+      if (Number.isInteger(v) && v >= CHALLENGE_MIN && v <= CHALLENGE_MAX) return v;
+      return def.challengeSeconds[i];
+    });
+
+    return { roundCount, memorizeSeconds, challengeSeconds };
+  }
+
+  function loadSettings() {
+    try {
+      const text = localStorage.getItem(STORAGE_SETTINGS_KEY);
+      return text ? sanitizeSettings(JSON.parse(text)) : createDefaultSettings();
+    } catch (_) {
+      return createDefaultSettings();
+    }
+  }
+
+  function saveSettings(cfg) {
+    try {
+      localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(cfg));
+    } catch (_) {}
+  }
+
+  let settings = loadSettings();
+  let draftSettings = null;
+
+  function formatChallengeShort(sec) {
+    return sec === 0 ? '不限時' : `${sec}秒`;
+  }
+
+  function formatChallengeLong(sec) {
+    return sec === 0 ? '無時間限制' : `${sec} 秒`;
+  }
 
   /* ==================== 音效合成器（Web Audio API，免外部音檔） ==================== */
   const Sound = (() => {
@@ -128,8 +188,6 @@
         const updateFromEvent = (e) => {
           const rect = shell.getBoundingClientRect();
           if (rect.height <= 0) return;
-          // 正向：上端為 local 0，下端為 local 1
-          // 180° 反轉：螢幕下端為對面玩家視角的上端（local 0），螢幕上端為 local 1
           const rawRatio = this.rotated180
             ? (rect.bottom - e.clientY) / rect.height
             : (e.clientY - rect.top) / rect.height;
@@ -169,7 +227,6 @@
         shell.addEventListener('pointerup', release);
         shell.addEventListener('pointercancel', release);
 
-        // 鍵盤微調（單人模式無障礙支援）
         shell.addEventListener('keydown', (e) => {
           if (!this.enabled) return;
           const step = e.shiftKey ? 10 : 2;
@@ -200,12 +257,10 @@
       this.values.s.textContent = `${Math.round(s)}%`;
       this.values.b.textContent = `${Math.round(b)}%`;
 
-      // 飽和度漸層依目前色相與明度動態更新
       const satTop = ColorMath.hsbToCss({ h, s: 100, b });
       const satBot = ColorMath.hsbToCss({ h, s: 0, b });
       this.satBg.style.background = `linear-gradient(to bottom, ${satTop}, ${satBot})`;
 
-      // 明度漸層依目前色相與飽和度動態更新
       const briTop = ColorMath.hsbToCss({ h, s, b: 100 });
       this.briBg.style.background = `linear-gradient(to bottom, ${briTop}, #000000)`;
     }
@@ -218,12 +273,27 @@
     screenSolo: document.getElementById('screen-solo'),
     screenVersus: document.getElementById('screen-versus'),
     btnHomeLogo: document.getElementById('btn-home-logo'),
+    btnOpenSettingsTop: document.getElementById('btn-open-settings-top'),
+    btnOpenSettings: document.getElementById('btn-open-settings'),
     btnExitGame: document.getElementById('btn-exit-game'),
     btnSound: document.getElementById('btn-sound'),
     btnTheme: document.getElementById('btn-theme'),
     homeBestScore: document.getElementById('home-best-score'),
+    homeSettingsSummary: document.getElementById('home-settings-summary'),
+    homeSoloMeta: document.getElementById('home-solo-meta'),
+    homeSoloSub: document.getElementById('home-solo-sub'),
+    homeVersusMeta: document.getElementById('home-versus-meta'),
+    homeVersusSub: document.getElementById('home-versus-sub'),
     btnStartSolo: document.getElementById('btn-start-solo'),
     btnStartVersus: document.getElementById('btn-start-versus'),
+
+    // 設定彈窗
+    settingsModal: document.getElementById('settings-modal'),
+    btnCloseSettings: document.getElementById('btn-close-settings'),
+    btnResetSettings: document.getElementById('btn-reset-settings'),
+    btnSaveSettings: document.getElementById('btn-save-settings'),
+    settingRoundCount: document.getElementById('setting-round-count'),
+    settingPerRoundList: document.getElementById('setting-per-round-list'),
 
     // 單人模式
     soloPlayCard: document.getElementById('solo-play-card'),
@@ -251,6 +321,7 @@
     soloFinal: document.getElementById('solo-final'),
     soloFinalGrade: document.getElementById('solo-final-grade'),
     soloFinalTotal: document.getElementById('solo-final-total'),
+    soloFinalMax: document.getElementById('solo-final-max'),
     soloFinalAvg: document.getElementById('solo-final-avg'),
     soloFinalRecord: document.getElementById('solo-final-record'),
     soloFinalList: document.getElementById('solo-final-list'),
@@ -270,6 +341,7 @@
       bar: document.querySelector(`[data-v-bar="${playerKey}"]`),
       memorize: document.querySelector(`[data-v-memorize="${playerKey}"]`),
       memBig: document.querySelector(`[data-v-mem-big="${playerKey}"]`),
+      memHint: document.querySelector(`[data-v-mem-hint="${playerKey}"]`),
       challenge: document.querySelector(`[data-v-challenge="${playerKey}"]`),
       slidersEl: document.querySelector(`[data-v-sliders="${playerKey}"]`),
       submitBtn: document.querySelector(`[data-v-submit="${playerKey}"]`),
@@ -297,6 +369,93 @@
     p1: getVersusEls('p1'),
     p2: getVersusEls('p2'),
   };
+
+  /* ==================== 設定摘要與設定彈窗渲染 ==================== */
+  function summarizeArray(arr, formatter) {
+    const allSame = arr.every((v) => v === arr[0]);
+    if (allSame) return `全部 ${formatter(arr[0])}`;
+    return arr.map(formatter).join(' / ');
+  }
+
+  function refreshHomeSettingsSummary() {
+    const n = settings.roundCount;
+    const memSlice = settings.memorizeSeconds.slice(0, n);
+    const chalSlice = settings.challengeSeconds.slice(0, n);
+
+    const memText = summarizeArray(memSlice, (v) => `${v}秒`);
+    const chalText = summarizeArray(chalSlice, formatChallengeShort);
+
+    dom.homeSettingsSummary.textContent = `${n} 關 · 讀取 ${memText} · 挑戰 ${chalText}`;
+    dom.homeSoloMeta.textContent = `${n} 關卡 · 結算總分與平均`;
+    dom.homeSoloSub.textContent = `讀取：${memText} · 挑戰：${chalText}`;
+    dom.homeVersusMeta.textContent = `${n} 關卡 · 同色較勁 · 上下反轉分割`;
+    dom.homeVersusSub.textContent = `讀取：${memText} · 挑戰：${chalText}`;
+  }
+
+  function renderSettingsModal() {
+    if (!draftSettings) return;
+
+    // 關卡數量按鈕
+    dom.settingRoundCount.querySelectorAll('[data-rounds]').forEach((btn) => {
+      const val = Number(btn.getAttribute('data-rounds'));
+      btn.classList.toggle('active', val === draftSettings.roundCount);
+    });
+
+    // 各關卡獨立設定列
+    dom.settingPerRoundList.innerHTML = '';
+    for (let i = 0; i < draftSettings.roundCount; i++) {
+      const memVal = draftSettings.memorizeSeconds[i];
+      const chalVal = draftSettings.challengeSeconds[i];
+
+      const row = document.createElement('div');
+      row.className = 'per-round-row';
+
+      const memBtnsHtml = MEMORIZE_OPTIONS.map(
+        (sec) =>
+          `<button class="pr-mem-btn${memVal === sec ? ' active' : ''}" type="button" data-pr-mem="${i}" data-sec="${sec}">${sec}秒</button>`
+      ).join('');
+
+      let chalOptsHtml = `<option value="0"${chalVal === 0 ? ' selected' : ''}>無時間限制</option>`;
+      for (let s = CHALLENGE_MIN; s <= CHALLENGE_MAX; s++) {
+        chalOptsHtml += `<option value="${s}"${chalVal === s ? ' selected' : ''}>${s} 秒</option>`;
+      }
+
+      row.innerHTML = `
+        <div class="pr-label">第 ${i + 1} 關</div>
+        <div class="pr-mem-group">
+          <span class="pr-sub-tag">讀取</span>
+          ${memBtnsHtml}
+        </div>
+        <div class="pr-chal-wrap">
+          <span class="pr-sub-tag">挑戰</span>
+          <select class="pr-chal-select" data-pr-chal="${i}" aria-label="第 ${i + 1} 關挑戰時間">
+            ${chalOptsHtml}
+          </select>
+        </div>
+      `;
+
+      dom.settingPerRoundList.appendChild(row);
+    }
+  }
+
+  function openSettingsModal() {
+    draftSettings = sanitizeSettings(JSON.parse(JSON.stringify(settings)));
+    renderSettingsModal();
+    dom.settingsModal.hidden = false;
+  }
+
+  function closeSettingsModal() {
+    dom.settingsModal.hidden = true;
+    draftSettings = null;
+  }
+
+  function commitSettingsModal() {
+    if (!draftSettings) return;
+    settings = sanitizeSettings(draftSettings);
+    saveSettings(settings);
+    refreshHomeSettingsSummary();
+    closeSettingsModal();
+  }
 
   /* ==================== 計時器管理 ==================== */
   let activeRafId = null;
@@ -341,19 +500,19 @@
   }
 
   /* ==================== 畫面切換與本機紀錄 ==================== */
-  function loadBestScore() {
+  function loadBestAvg() {
     try {
-      const val = parseFloat(localStorage.getItem(STORAGE_BEST_KEY));
+      const val = parseFloat(localStorage.getItem(STORAGE_BEST_AVG_KEY));
       return Number.isFinite(val) ? val : null;
     } catch (_) {
       return null;
     }
   }
 
-  function saveBestScore(total) {
-    const prev = loadBestScore();
-    if (prev === null || total > prev) {
-      try { localStorage.setItem(STORAGE_BEST_KEY, total.toFixed(2)); } catch (_) {}
+  function saveBestAvg(avg) {
+    const prev = loadBestAvg();
+    if (prev === null || avg > prev) {
+      try { localStorage.setItem(STORAGE_BEST_AVG_KEY, avg.toFixed(2)); } catch (_) {}
       refreshBestBadge();
       return true;
     }
@@ -361,8 +520,8 @@
   }
 
   function refreshBestBadge() {
-    const best = loadBestScore();
-    dom.homeBestScore.textContent = best !== null ? `${best.toFixed(2)} / 50` : '--';
+    const best = loadBestAvg();
+    dom.homeBestScore.textContent = best !== null ? `${best.toFixed(2)} / 10` : '--';
   }
 
   function showScreen(name) {
@@ -371,6 +530,7 @@
     dom.screenSolo.hidden = name !== 'solo';
     dom.screenVersus.hidden = name !== 'versus';
     dom.btnExitGame.hidden = name === 'home';
+    dom.btnOpenSettingsTop.hidden = name !== 'home';
     dom.body.classList.toggle('in-versus', name === 'versus');
   }
 
@@ -382,9 +542,12 @@
 
   /* ==================== 單人模式邏輯 ==================== */
   const soloState = {
+    totalRounds: 5,
+    memorizePlan: [],
+    challengePlan: [],
     targets: [],
     roundIdx: 0,
-    phase: 'idle', // memorize | challenge | round-result | final
+    phase: 'idle',
     currentGuess: { h: 180, s: 50, b: 50 },
     history: [],
   };
@@ -399,7 +562,11 @@
   });
 
   function startSoloGame() {
-    soloState.targets = ColorMath.generateRoundColors(TOTAL_ROUNDS);
+    const n = settings.roundCount;
+    soloState.totalRounds = n;
+    soloState.memorizePlan = settings.memorizeSeconds.slice(0, n);
+    soloState.challengePlan = settings.challengeSeconds.slice(0, n);
+    soloState.targets = ColorMath.generateRoundColors(n);
     soloState.roundIdx = 0;
     soloState.history = [];
     showScreen('solo');
@@ -408,18 +575,21 @@
 
   function startSoloRound() {
     const idx = soloState.roundIdx;
+    const total = soloState.totalRounds;
     const target = soloState.targets[idx];
-    const challengeSec = SOLO_CHALLENGE_SECONDS[idx];
+    const memSec = soloState.memorizePlan[idx];
+    const chalSec = soloState.challengePlan[idx];
 
     soloState.phase = 'memorize';
     dom.soloPlayCard.hidden = false;
     dom.soloRoundResult.hidden = true;
     dom.soloFinal.hidden = true;
 
-    dom.soloRoundPill.textContent = `關卡 ${idx + 1} / ${TOTAL_ROUNDS}`;
-    dom.soloPhasePill.textContent = '記憶顏色';
+    dom.soloRoundPill.textContent = `關卡 ${idx + 1} / ${total}`;
+    dom.soloPhasePill.textContent = `記憶顏色（${memSec} 秒）`;
     dom.soloTimerDisplay.classList.remove('urgent');
-    dom.soloNextChallengeHint.textContent = `接下來挑戰時間：${challengeSec} 秒`;
+    dom.soloNextChallengeHint.textContent =
+      chalSec === 0 ? '接下來挑戰時間：無時間限制' : `接下來挑戰時間：${chalSec} 秒`;
 
     dom.soloMemorizeView.hidden = false;
     dom.soloChallengeView.hidden = true;
@@ -428,7 +598,7 @@
     applySurfaceColor(dom.soloPlayCard, target);
 
     startCountdown(
-      MEMORIZE_SECONDS,
+      memSec,
       (rem, prog) => {
         dom.soloTimerDisplay.textContent = `${rem.toFixed(2)} 秒`;
         dom.soloMemorizeBig.textContent = rem.toFixed(1);
@@ -441,14 +611,13 @@
   function beginSoloChallenge() {
     const idx = soloState.roundIdx;
     const target = soloState.targets[idx];
-    const challengeSec = SOLO_CHALLENGE_SECONDS[idx];
+    const chalSec = soloState.challengePlan[idx];
     const startColor = ColorMath.generateStartColor(target);
 
     soloState.phase = 'challenge';
     soloState.currentGuess = startColor;
 
     Sound.startChallenge();
-    dom.soloPhasePill.textContent = `限時 ${challengeSec} 秒調色`;
     dom.soloMemorizeView.hidden = true;
     dom.soloChallengeView.hidden = false;
 
@@ -456,15 +625,25 @@
     soloSliders.setEnabled(true);
     applySurfaceColor(dom.soloPlayCard, startColor);
 
-    startCountdown(
-      challengeSec,
-      (rem, prog) => {
-        dom.soloTimerDisplay.textContent = `${rem.toFixed(2)} 秒`;
-        dom.soloTimerBar.style.width = `${prog * 100}%`;
-        dom.soloTimerDisplay.classList.toggle('urgent', rem <= 3);
-      },
-      () => submitSoloRound()
-    );
+    if (chalSec === 0) {
+      // 無時間限制：不啟動倒數，等待玩家自行送出
+      stopTimer();
+      dom.soloPhasePill.textContent = '不限時調色';
+      dom.soloTimerDisplay.classList.remove('urgent');
+      dom.soloTimerDisplay.textContent = '不限時';
+      dom.soloTimerBar.style.width = '100%';
+    } else {
+      dom.soloPhasePill.textContent = `限時 ${chalSec} 秒調色`;
+      startCountdown(
+        chalSec,
+        (rem, prog) => {
+          dom.soloTimerDisplay.textContent = `${rem.toFixed(2)} 秒`;
+          dom.soloTimerBar.style.width = `${prog * 100}%`;
+          dom.soloTimerDisplay.classList.toggle('urgent', rem <= 3);
+        },
+        () => submitSoloRound()
+      );
+    }
   }
 
   function submitSoloRound() {
@@ -474,20 +653,22 @@
     soloSliders.setEnabled(false);
 
     const idx = soloState.roundIdx;
+    const total = soloState.totalRounds;
     const target = soloState.targets[idx];
     const guess = { ...soloState.currentGuess };
-    const limitSec = SOLO_CHALLENGE_SECONDS[idx];
+    const memSec = soloState.memorizePlan[idx];
+    const limitSec = soloState.challengePlan[idx];
     const score = ColorMath.scoreColors(target, guess);
 
-    soloState.history.push({ round: idx + 1, target, guess, score, limitSec });
+    soloState.history.push({ round: idx + 1, target, guess, score, memSec, limitSec });
     Sound.reveal(score);
 
     const cumTotal = soloState.history.reduce((sum, r) => sum + r.score, 0);
 
     dom.soloPlayCard.hidden = true;
     dom.soloRoundResult.hidden = false;
-    dom.soloRrPill.textContent = `關卡 ${idx + 1} / ${TOTAL_ROUNDS} 結果`;
-    dom.soloRrLimit.textContent = `挑戰限時 ${limitSec} 秒`;
+    dom.soloRrPill.textContent = `關卡 ${idx + 1} / ${total} 結果`;
+    dom.soloRrLimit.textContent = `讀取 ${memSec}秒 · 挑戰 ${formatChallengeShort(limitSec)}`;
 
     applySurfaceColor(dom.soloRrTargetSwatch, target);
     dom.soloRrTargetHsb.textContent = ColorMath.formatHsb(target);
@@ -498,7 +679,7 @@
     dom.soloRrScore.textContent = score.toFixed(2);
     dom.soloRrCaption.textContent = ColorMath.getRoundCaption(score);
     dom.soloRrMeta.textContent = `目前累計總分：${cumTotal.toFixed(2)} / ${((idx + 1) * 10).toFixed(0)}`;
-    dom.btnSoloNext.textContent = idx + 1 < TOTAL_ROUNDS ? '下一關' : '查看總成績';
+    dom.btnSoloNext.textContent = idx + 1 < total ? '下一關' : '查看總成績';
   }
 
   function showSoloFinal() {
@@ -506,13 +687,15 @@
     dom.soloRoundResult.hidden = true;
     dom.soloFinal.hidden = false;
 
+    const n = soloState.totalRounds;
     const total = soloState.history.reduce((sum, r) => sum + r.score, 0);
-    const avg = total / TOTAL_ROUNDS;
-    const isNewRecord = saveBestScore(total);
+    const avg = total / n;
+    const isNewRecord = saveBestAvg(avg);
 
     Sound.fanfare();
     dom.soloFinalGrade.textContent = ColorMath.getFinalGrade(avg);
     dom.soloFinalTotal.textContent = total.toFixed(2);
+    dom.soloFinalMax.textContent = `滿分 ${(n * 10).toFixed(2)}`;
     dom.soloFinalAvg.textContent = avg.toFixed(2);
     dom.soloFinalRecord.hidden = !isNewRecord;
 
@@ -521,7 +704,7 @@
       const row = document.createElement('div');
       row.className = 'final-round-row';
       row.innerHTML = `
-        <div class="fr-index">第 ${item.round} 關<br /><small>${item.limitSec}秒</small></div>
+        <div class="fr-index">第 ${item.round} 關<br /><small>讀${item.memSec}s·${formatChallengeShort(item.limitSec)}</small></div>
         <div class="fr-swatches" title="左：目標色 / 右：你的選擇">
           <span class="fr-swatch" style="background:${ColorMath.hsbToCss(item.target)}"></span>
           <span class="fr-swatch" style="background:${ColorMath.hsbToCss(item.guess)}"></span>
@@ -534,9 +717,12 @@
 
   /* ==================== 雙人面對面對戰邏輯 ==================== */
   const versusState = {
+    totalRounds: 5,
+    memorizePlan: [],
+    challengePlan: [],
     targets: [],
     roundIdx: 0,
-    phase: 'idle', // memorize | challenge | round-result | final
+    phase: 'idle',
     players: {
       p1: { guess: { h: 0, s: 50, b: 50 }, locked: false, history: [] },
       p2: { guess: { h: 0, s: 50, b: 50 }, locked: false, history: [] },
@@ -553,7 +739,7 @@
       },
     }),
     p2: new HsbSliderGroup(vDom.p2.slidersEl, {
-      rotated180: true, // 玩家二介面旋轉 180°，反轉垂直觸控方向
+      rotated180: true,
       onChange(color) {
         if (versusState.phase !== 'challenge' || versusState.players.p2.locked) return;
         versusState.players.p2.guess = color;
@@ -563,7 +749,11 @@
   };
 
   function startVersusGame() {
-    versusState.targets = ColorMath.generateRoundColors(TOTAL_ROUNDS);
+    const n = settings.roundCount;
+    versusState.totalRounds = n;
+    versusState.memorizePlan = settings.memorizeSeconds.slice(0, n);
+    versusState.challengePlan = settings.challengeSeconds.slice(0, n);
+    versusState.targets = ColorMath.generateRoundColors(n);
     versusState.roundIdx = 0;
     versusState.players.p1.history = [];
     versusState.players.p2.history = [];
@@ -573,16 +763,22 @@
 
   function startVersusRound() {
     const idx = versusState.roundIdx;
+    const total = versusState.totalRounds;
     const target = versusState.targets[idx];
+    const memSec = versusState.memorizePlan[idx];
+    const chalSec = versusState.challengePlan[idx];
 
     versusState.phase = 'memorize';
     versusState.players.p1.locked = false;
     versusState.players.p2.locked = false;
-    dom.versusDividerStatus.textContent = `面對面對戰 · 關卡 ${idx + 1} / ${TOTAL_ROUNDS} · 記憶 5 秒`;
+    dom.versusDividerStatus.textContent = `面對面對戰 · 關卡 ${idx + 1} / ${total} · 記憶 ${memSec} 秒`;
+
+    const hintText = `記住這個顏色（挑戰${formatChallengeLong(chalSec)}）`;
 
     ['p1', 'p2'].forEach((pk) => {
       const els = vDom[pk];
-      els.round.textContent = `關卡 ${idx + 1} / ${TOTAL_ROUNDS}`;
+      els.round.textContent = `關卡 ${idx + 1} / ${total}`;
+      els.memHint.textContent = hintText;
       els.timer.classList.remove('urgent');
       els.memorize.hidden = false;
       els.challenge.hidden = true;
@@ -594,7 +790,7 @@
     });
 
     startCountdown(
-      MEMORIZE_SECONDS,
+      memSec,
       (rem, prog) => {
         ['p1', 'p2'].forEach((pk) => {
           vDom[pk].timer.textContent = `${rem.toFixed(2)} 秒`;
@@ -608,13 +804,13 @@
 
   function beginVersusChallenge() {
     const idx = versusState.roundIdx;
+    const total = versusState.totalRounds;
     const target = versusState.targets[idx];
-    // 雙方從完全相同的起始顏色出發，確保公平
+    const chalSec = versusState.challengePlan[idx];
     const startColor = ColorMath.generateStartColor(target);
 
     versusState.phase = 'challenge';
     Sound.startChallenge();
-    dom.versusDividerStatus.textContent = `關卡 ${idx + 1} / ${TOTAL_ROUNDS} · 限時 ${VERSUS_CHALLENGE_SECONDS} 秒同步調色`;
 
     ['p1', 'p2'].forEach((pk) => {
       versusState.players[pk].guess = { ...startColor };
@@ -629,17 +825,28 @@
       applySurfaceColor(els.stage, startColor);
     });
 
-    startCountdown(
-      VERSUS_CHALLENGE_SECONDS,
-      (rem, prog) => {
-        ['p1', 'p2'].forEach((pk) => {
-          vDom[pk].timer.textContent = `${rem.toFixed(2)} 秒`;
-          vDom[pk].bar.style.width = `${prog * 100}%`;
-          vDom[pk].timer.classList.toggle('urgent', rem <= 3);
-        });
-      },
-      () => finishVersusRound()
-    );
+    if (chalSec === 0) {
+      stopTimer();
+      dom.versusDividerStatus.textContent = `關卡 ${idx + 1} / ${total} · 不限時同步調色`;
+      ['p1', 'p2'].forEach((pk) => {
+        vDom[pk].timer.classList.remove('urgent');
+        vDom[pk].timer.textContent = '不限時';
+        vDom[pk].bar.style.width = '100%';
+      });
+    } else {
+      dom.versusDividerStatus.textContent = `關卡 ${idx + 1} / ${total} · 限時 ${chalSec} 秒同步調色`;
+      startCountdown(
+        chalSec,
+        (rem, prog) => {
+          ['p1', 'p2'].forEach((pk) => {
+            vDom[pk].timer.textContent = `${rem.toFixed(2)} 秒`;
+            vDom[pk].bar.style.width = `${prog * 100}%`;
+            vDom[pk].timer.classList.toggle('urgent', rem <= 3);
+          });
+        },
+        () => finishVersusRound()
+      );
+    }
   }
 
   function lockVersusPlayer(pk) {
@@ -649,7 +856,6 @@
     vDom[pk].locked.hidden = false;
     Sound.lock();
 
-    // 若雙方皆已鎖定，直接提前結算本關
     if (versusState.players.p1.locked && versusState.players.p2.locked) {
       finishVersusRound();
     }
@@ -661,6 +867,7 @@
     versusState.phase = 'round-result';
 
     const idx = versusState.roundIdx;
+    const total = versusState.totalRounds;
     const target = versusState.targets[idx];
 
     const g1 = { ...versusState.players.p1.guess };
@@ -675,7 +882,7 @@
     const cum2 = versusState.players.p2.history.reduce((sum, r) => sum + r.score, 0);
 
     Sound.reveal(Math.max(s1, s2));
-    dom.versusDividerStatus.textContent = `關卡 ${idx + 1} / ${TOTAL_ROUNDS} 結果`;
+    dom.versusDividerStatus.textContent = `關卡 ${idx + 1} / ${total} 結果`;
 
     const renderHalf = (pk, myGuess, myScore, oppScore, myCum, oppCum) => {
       const els = vDom[pk];
@@ -707,7 +914,7 @@
       els.rrMyScore.textContent = myScore.toFixed(2);
       els.rrOppScore.textContent = oppScore.toFixed(2);
       els.rrCum.textContent = `累計總分：你 ${myCum.toFixed(2)} vs 對手 ${oppCum.toFixed(2)}`;
-      els.nextBtn.textContent = idx + 1 < TOTAL_ROUNDS ? '下一關' : '查看最終勝負';
+      els.nextBtn.textContent = idx + 1 < total ? '下一關' : '查看最終勝負';
     };
 
     renderHalf('p1', g1, s1, s2, cum1, cum2);
@@ -718,12 +925,13 @@
     versusState.phase = 'final';
     Sound.fanfare();
 
+    const n = versusState.totalRounds;
     const h1 = versusState.players.p1.history;
     const h2 = versusState.players.p2.history;
     const total1 = h1.reduce((sum, r) => sum + r.score, 0);
     const total2 = h2.reduce((sum, r) => sum + r.score, 0);
-    const avg1 = total1 / TOTAL_ROUNDS;
-    const avg2 = total2 / TOTAL_ROUNDS;
+    const avg1 = total1 / n;
+    const avg2 = total2 / n;
 
     if (Math.abs(total1 - total2) < 0.005) {
       dom.versusDividerStatus.textContent = '最終結算 · 雙方平手！';
@@ -748,10 +956,11 @@
       }
 
       els.finalNums.innerHTML = `
-        <span>你的總分 <strong>${myTotal.toFixed(2)}</strong>（平均 <strong>${myAvg.toFixed(2)}</strong>）</span>
-        <span>對手總分 <strong>${oppTotal.toFixed(2)}</strong>（平均 <strong>${oppAvg.toFixed(2)}</strong>）</span>
+        <span>你的總分 <strong>${myTotal.toFixed(2)}</strong> / ${n * 10}（平均 <strong>${myAvg.toFixed(2)}</strong>）</span>
+        <span>對手總分 <strong>${oppTotal.toFixed(2)}</strong> / ${n * 10}（平均 <strong>${oppAvg.toFixed(2)}</strong>）</span>
       `;
 
+      els.finalStrip.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
       els.finalStrip.innerHTML = '';
       myHist.forEach((item) => {
         const cell = document.createElement('div');
@@ -778,10 +987,72 @@
   dom.btnExitGame.addEventListener('click', () => showScreen('home'));
   dom.btnVersusExit.addEventListener('click', () => showScreen('home'));
 
+  // 設定彈窗事件
+  dom.btnOpenSettings.addEventListener('click', openSettingsModal);
+  dom.btnOpenSettingsTop.addEventListener('click', openSettingsModal);
+  dom.btnCloseSettings.addEventListener('click', closeSettingsModal);
+  dom.btnSaveSettings.addEventListener('click', commitSettingsModal);
+  dom.btnResetSettings.addEventListener('click', () => {
+    draftSettings = createDefaultSettings();
+    renderSettingsModal();
+  });
+
+  dom.settingsModal.addEventListener('click', (e) => {
+    if (e.target === dom.settingsModal) closeSettingsModal();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dom.settingsModal.hidden) {
+      closeSettingsModal();
+    }
+  });
+
+  dom.settingRoundCount.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rounds]');
+    if (!btn || !draftSettings) return;
+    draftSettings.roundCount = Number(btn.getAttribute('data-rounds'));
+    renderSettingsModal();
+  });
+
+  dom.settingsModal.addEventListener('click', (e) => {
+    if (!draftSettings) return;
+
+    const batchMem = e.target.closest('[data-batch-mem]');
+    if (batchMem) {
+      const sec = Number(batchMem.getAttribute('data-batch-mem'));
+      draftSettings.memorizeSeconds = draftSettings.memorizeSeconds.map(() => sec);
+      renderSettingsModal();
+      return;
+    }
+
+    const batchChal = e.target.closest('[data-batch-chal]');
+    if (batchChal) {
+      const sec = Number(batchChal.getAttribute('data-batch-chal'));
+      draftSettings.challengeSeconds = draftSettings.challengeSeconds.map(() => sec);
+      renderSettingsModal();
+      return;
+    }
+
+    const perMem = e.target.closest('[data-pr-mem]');
+    if (perMem) {
+      const idx = Number(perMem.getAttribute('data-pr-mem'));
+      const sec = Number(perMem.getAttribute('data-sec'));
+      draftSettings.memorizeSeconds[idx] = sec;
+      renderSettingsModal();
+    }
+  });
+
+  dom.settingPerRoundList.addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-pr-chal]');
+    if (!sel || !draftSettings) return;
+    const idx = Number(sel.getAttribute('data-pr-chal'));
+    draftSettings.challengeSeconds[idx] = Number(sel.value);
+  });
+
   // 單人按鈕
   dom.btnSoloSubmit.addEventListener('click', submitSoloRound);
   dom.btnSoloNext.addEventListener('click', () => {
-    if (soloState.roundIdx + 1 < TOTAL_ROUNDS) {
+    if (soloState.roundIdx + 1 < soloState.totalRounds) {
       soloState.roundIdx += 1;
       startSoloRound();
     } else {
@@ -791,12 +1062,12 @@
   dom.btnSoloReplay.addEventListener('click', startSoloGame);
   dom.btnSoloHome.addEventListener('click', () => showScreen('home'));
 
-  // 雙人按鈕（任一方點擊下一關／再戰／首頁皆同步執行）
+  // 雙人按鈕
   ['p1', 'p2'].forEach((pk) => {
     vDom[pk].submitBtn.addEventListener('click', () => lockVersusPlayer(pk));
     vDom[pk].nextBtn.addEventListener('click', () => {
       if (versusState.phase !== 'round-result') return;
-      if (versusState.roundIdx + 1 < TOTAL_ROUNDS) {
+      if (versusState.roundIdx + 1 < versusState.totalRounds) {
         versusState.roundIdx += 1;
         startVersusRound();
       } else {
@@ -825,5 +1096,6 @@
 
   // 初始化
   refreshBestBadge();
+  refreshHomeSettingsSummary();
   showScreen('home');
 })();
